@@ -1,0 +1,6 @@
+# Shared by all Windows x64 SDK variants. build.mjs selects the CRT and mode.
+target_cpu = "x64"
+is_component_build = false
+is_official_build = false
+use_remoteexec = false
+use_siso = false

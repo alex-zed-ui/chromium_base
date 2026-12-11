@@ -1,0 +1,59 @@
+import("//build/config/clang/clang.gni")
+import("//build/config/rust.gni")
+
+assert(is_win && current_cpu == "x64" && !is_component_build,
+       "This archive uses the Windows x64 static Chromium configuration.")
+assert(
+    !rust_prebuilt_stdlib,
+    "The archive expects the Chromium-built Rust standard library in {{rlibs}}.")
+
+_llvm_bin = "$clang_base_path/bin/lld-link.exe"
+_builtins = "$clang_base_path/lib/clang/$clang_version/lib/windows/clang_rt.builtins-x86_64.lib"
+
+if (current_toolchain == default_toolchain) {
+  group("base_lib") {
+    deps = [ ":archive(:coff_archive)" ]
+  }
+
+  # Let GN collect the C and C++ objects directly, including source sets,
+  # libc++ and assembly. This intermediate archive embeds all of its objects.
+  static_library("base_native") {
+    output_dir = "$root_out_dir/obj/base_lib"
+    complete_static_lib = true
+    configs -= [ "//build/config/compiler:thin_archive" ]
+    deps = [
+      "//base",
+      "//build/config:executable_deps",
+    ]
+  }
+
+  toolchain("coff_archive") {
+    tool("link") {
+      librarian = rebase_path(_llvm_bin, root_build_dir)
+      builtins = rebase_path(_builtins, root_build_dir)
+      command =
+          "\"$librarian\" /lib /nologo /out:\"{{output}}\" @\"{{output}}.rsp\""
+      outputs = [ "{{output_dir}}/{{target_output_name}}.lib" ]
+      rspfile = "{{output}}.rsp"
+
+      # The SDK consumer links Windows import libraries. Of the libraries GN
+      # passes through {{libs}}, only the Clang builtins belong in this archive.
+      rspfile_content = "{{inputs_newline}} {{rlibs}} \"$builtins\""
+      description = "LIB {{output}}"
+    }
+  }
+} else {
+  # GN supplies the transitive native and Rust inputs at a final link edge.
+  # The tool above writes those inputs into a regular COFF archive.
+  executable("archive") {
+    output_name = "base"
+    output_dir = "$root_build_dir/lib"
+    no_default_deps = true
+    configs = []
+    inputs = [
+      _llvm_bin,
+      _builtins,
+    ]
+    deps = [ ":base_native($default_toolchain)" ]
+  }
+}

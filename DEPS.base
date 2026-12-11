@@ -1,0 +1,273 @@
+# Chromium base dependencies for native Windows and macOS builds.
+# Chromium 159.0.8154.59, feb46ee808abee961e9321277b70b55697d3f8ad.
+# Source revisions, tool manifests and hooks come from that upstream revision.
+
+gclient_gn_args_file = 'src/build/config/gclient_args.gni'
+gclient_gn_args = [
+  'android_ndk_version',
+  'build_with_chromium',
+  'checkout_android',
+  'checkout_android_prebuilts_build_tools',
+  'checkout_clang_coverage_tools',
+  'checkout_copybara',
+  'checkout_fuchsia',
+  'checkout_glic_e2e_tests',
+  'checkout_ios_webkit',
+  'checkout_mutter',
+  'checkout_openxr',
+  'checkout_src_internal',
+  'checkout_src_internal_infra',
+  'checkout_clusterfuzz_data',
+  'cros_boards',
+  'cros_boards_with_qemu_images',
+  'generate_location_tags',
+]
+
+vars = {
+  'android_ndk_version': Str('2@30.0.16248370'),
+  'build_with_chromium': True,
+  'checkout_configuration': 'small',
+  'checkout_android': False,
+  'checkout_fuchsia': False,
+  'checkout_android_prebuilts_build_tools': False,
+  'checkout_clusterfuzz_data': False,
+  'checkout_mutter': False,
+  'checkout_src_internal': False,
+  'checkout_src_internal_infra': False,
+  'checkout_glic_e2e_tests': False,
+  'checkout_clang_coverage_tools': False,
+  'checkout_openxr': False,
+  'checkout_ios_webkit': False,
+  'cros_boards': Str(''),
+  'cros_boards_with_qemu_images': Str(''),
+  'generate_location_tags': False,
+  'checkout_copybara': False,
+  'llvm_force_head_revision': False,
+  'rust_force_head_revision': False,
+  'cpython3_version': 'version:3@3.11.9.chromium.38',
+  'gn_version': 'git_revision:4df39f484f1f49f5c7f6264adc88d27811cb7b00',
+  'ninja_package': 'infra/3pp/tools/ninja/',
+  'ninja_version': 'version:3@1.12.1.chromium.4',
+  'non_git_source': 'True',
+}
+
+deps = {
+  'src/third_party/angle':
+    'https://chromium.googlesource.com/angle/angle@2ec7b6db14f29fe82a4e69f8037811717b9cd92f',
+  'src/third_party/boringssl/src':
+    'https://boringssl.googlesource.com/boringssl@7968531b8f882e3ab4c38fac8d8674231f40442e',
+  'src/third_party/ced/src':
+    'https://chromium.googlesource.com/external/github.com/google/compact_enc_det@d127078cedef9c6642cbe592dacdd2292b50bb19',
+  'src/third_party/compiler-rt/src':
+    'https://chromium.googlesource.com/external/github.com/llvm/llvm-project/compiler-rt@b4a6f558b5de38b73a51119d162178fe5ad98180',
+  'src/third_party/cpu_features/src':
+    'https://chromium.googlesource.com/external/github.com/google/cpu_features@81d13c49649f0714dd41fb56bb246398b6584085',
+  'src/third_party/dragonbox/src':
+    'https://chromium.googlesource.com/external/github.com/jk-jeon/dragonbox@beeeef91cf6fef89a4d4ba5e95d47ca64ccb3a44',
+  'src/third_party/expat/src':
+    'https://chromium.googlesource.com/external/github.com/libexpat/libexpat@a851869e111c06fbcdc89edf639abf5fc2b6deba',
+  'src/third_party/fast_float/src':
+    'https://chromium.googlesource.com/external/github.com/fastfloat/fast_float@dbeabeeb3e6791cb96994c2a7a084c36e62ccfb2',
+  'src/third_party/fp16/src':
+    'https://chromium.googlesource.com/external/github.com/Maratyszcza/FP16@782eea126dc5c755827be751a099eb01826175cf',
+  'src/third_party/googletest/src':
+    'https://chromium.googlesource.com/external/github.com/google/googletest@6450691fd7d07ef932582206fbafb1a513927e08',
+  'src/third_party/icu':
+    'https://chromium.googlesource.com/chromium/deps/icu@d3c612f4414600bd06a68db89944df130b5bc248',
+  'src/third_party/libc++/src':
+    'https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxx@def01bd012f56d2fd8f5e2dc75dc28a846ab9cdb',
+  'src/third_party/libc++abi/src':
+    'https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libcxxabi@de3f73284c8614bb9408e45d70649f8e7933172e',
+  'src/third_party/libunwind/src':
+    'https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libunwind@9e44ea2ff4f53a60c2a3d2b6f511d7bab9ab12f0',
+  'src/third_party/llvm-libc/src':
+    'https://chromium.googlesource.com/external/github.com/llvm/llvm-project/libc@885e2a900ba002ef0ba7b4757da90b0f3aa309e8',
+  'src/third_party/nasm':
+    'https://chromium.googlesource.com/chromium/deps/nasm@525a09a813be0f75b646ee93fc2a31c27b87d722',
+  'src/third_party/perfetto':
+    'https://chromium.googlesource.com/external/github.com/google/perfetto@b6533c5df1422eae58d2d3212510d47483d2631c',
+  'src/third_party/protobuf-javascript/src':
+    'https://chromium.googlesource.com/external/github.com/protocolbuffers/protobuf-javascript@e6d763860001ba1a76a63adcff5efb12b1c96024',
+  'src/third_party/re2/src':
+    'https://chromium.googlesource.com/external/github.com/google/re2@2da0056814cf180480a19f5cf811e7e1c054bf6d',
+  'src/third_party/smhasher/src':
+    'https://chromium.googlesource.com/external/smhasher@07bb4de10a63e8cc2e1724865454eba635742383',
+  'src/third_party/zstd/src':
+    'https://chromium.googlesource.com/external/github.com/facebook/zstd@10da6ba6de05e29169261fa4b68eb99239f770dd',
+
+  # lastchange.py and the resource compiler hook use this tools checkout.
+  'src/third_party/depot_tools':
+    'https://chromium.googlesource.com/chromium/tools/depot_tools@c4cdaeebba9b9ed92d041997317ffdbd042158ac',
+
+  'src/buildtools/win': {
+    'packages': [
+      {
+        'package': 'gn/gn/windows-amd64',
+        'version': Var('gn_version'),
+      }
+    ],
+    'dep_type': 'cipd',
+    'condition': 'host_os == "win"',
+  },
+
+  'src/buildtools/mac': {
+    'packages': [
+      {
+        'package': 'gn/gn/mac-${{arch}}',
+        'version': Var('gn_version'),
+      }
+    ],
+    'dep_type': 'cipd',
+    'condition': 'host_os == "mac"',
+  },
+
+  'src/third_party/cpython3/host': {
+      'packages': [
+        {
+          'package': 'infra/3pp/tools/cpython3/${{platform}}',
+          'version': Var('cpython3_version'),
+        },
+      ],
+      'condition': 'non_git_source',
+      'dep_type': 'cipd',
+  },
+
+  'src/third_party/ninja': {
+    'packages': [
+      {
+        'package': Var('ninja_package') + '${{platform}}',
+        'version': Var('ninja_version'),
+      }
+    ],
+    'condition': 'non_git_source',
+    'dep_type': 'cipd',
+  },
+
+  'src/third_party/llvm-build/Release+Asserts': {
+    'dep_type': 'gcs',
+    'bucket': 'chromium-browser-clang',
+    'condition': 'not llvm_force_head_revision',
+    'objects': [
+      {
+        'object_name': 'Win/clang-llvmorg-24-init-17044-gc3223914-1.tar.xz',
+        'sha256sum': '357f648893f20ac66fac54d8d6b993c7077cffb06146083c646913d89e53636d',
+        'size_bytes': 53275320,
+        'generation': 1793384439281141,
+        'condition': 'host_os == "win"',
+      },
+      {
+        'object_name': 'Mac/clang-llvmorg-24-init-17044-gc3223914-1.tar.xz',
+        'sha256sum': '595970106910ebbfa2d1051661a79c7fa728ee6ec211283b0e01909f009b4d1e',
+        'size_bytes': 55194960,
+        'generation': 1793384415945083,
+        'condition': 'host_os == "mac" and host_cpu == "x64"',
+      },
+      {
+        'object_name': 'Mac_arm64/clang-llvmorg-24-init-17044-gc3223914-1.tar.xz',
+        'sha256sum': 'f9294be515a0096120c497bdb70374e3846baa244f039a68444ff44899510c74',
+        'size_bytes': 45274068,
+        'generation': 1793384427206205,
+        'condition': 'host_os == "mac" and host_cpu == "arm64"',
+      },
+    ],
+  },
+
+  'src/third_party/rust-toolchain': {
+    'dep_type': 'gcs',
+    'bucket': 'chromium-browser-clang',
+    'condition': 'not rust_force_head_revision',
+    'objects': [
+      {
+        'object_name': 'Win/rust-toolchain-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz',
+        'sha256sum': 'ad5574b5f02e04638797fc1a4f1da90309c6a0f5311fb65eab338123edfc2f95',
+        'size_bytes': 427769668,
+        'generation': 1793896106125011,
+        'condition': 'host_os == "win"',
+      },
+      {
+        'object_name': 'Mac/rust-toolchain-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz',
+        'sha256sum': '9c0dc413554613a066b66789db8c58123d1acb14bf7e2c58636b4d846d4f0675',
+        'size_bytes': 275726600,
+        'generation': 1793896098141959,
+        'condition': 'host_os == "mac" and host_cpu == "x64"',
+      },
+      {
+        'object_name': 'Mac_arm64/rust-toolchain-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz',
+        'sha256sum': '8f8ede3cef573e9bc70382c2f863668eafbb1ab44cfc02a14a5263c7c15013db',
+        'size_bytes': 259507944,
+        'generation': 1793896102308800,
+        'condition': 'host_os == "mac" and host_cpu == "arm64"',
+      },
+    ],
+  },
+
+  'src/third_party/llvm-libclang': {
+    'dep_type': 'gcs',
+    'bucket': 'chromium-browser-clang',
+    'objects': [
+      {
+        'object_name': 'Win/rust-libclang-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz',
+        'sha256sum': '83e53bfa846e7f810ca7d96d0872ad5535163f9259c464d867de2cd97e8a7672',
+        'size_bytes': 21908536,
+        'generation': 1793896108514779,
+        'condition': 'host_os == "win"',
+      },
+      {
+        'object_name': 'Mac/rust-libclang-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz',
+        'sha256sum': '5a8f21ec37ad3c6d7f8d0fd190f0be50aa3f6ff757535aa685bb6499a79c451d',
+        'size_bytes': 23331568,
+        'generation': 1793896100021022,
+        'condition': 'host_os == "mac" and host_cpu == "x64"',
+      },
+      {
+        'object_name': 'Mac_arm64/rust-libclang-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz',
+        'sha256sum': '47e232e3e635f84d41ddaa5d949ae312b813c8dfaf64264ffc424e7f44763839',
+        'size_bytes': 20996496,
+        'generation': 1793896104170962,
+        'condition': 'host_os == "mac" and host_cpu == "arm64"',
+      },
+    ],
+  },
+}
+
+hooks = [
+  {
+    # Update the Windows toolchain if necessary.  Must run before 'clang' below.
+    'name': 'win_toolchain',
+    'pattern': '.',
+    'condition': 'checkout_win',
+    'action': ['python3', 'src/build/vs_toolchain.py', 'update', '--force'],
+  },
+  {
+    # Update the Mac toolchain if necessary.
+    'name': 'mac_toolchain',
+    'pattern': '.',
+    'condition': 'checkout_mac or (checkout_ios and host_os == "mac")',
+    'action': ['python3', 'src/build/mac_toolchain.py'],
+  },
+  {
+    # Update LASTCHANGE.
+    'name': 'lastchange',
+    'pattern': '.',
+    'action': ['python3', 'src/build/util/lastchange.py',
+               '-o', 'src/build/util/LASTCHANGE'],
+  },
+  {
+    # Update MINIBRANCH.
+    'name': 'minibranch',
+    'pattern': '.',
+    'action': ['python3', 'src/build/util/lastchange.py',
+               '--minibranch-out', 'src/build/util/MINIBRANCH'],
+  },
+  {
+    'name': 'rc_win',
+    'pattern': '.',
+    'condition': 'checkout_win and host_os == "win"',
+    'action': [ 'python3',
+                'src/third_party/depot_tools/download_from_google_storage.py',
+                '--no_resume',
+                '--bucket', 'chromium-browser-clang/rc',
+                '-s', 'src/build/toolchain/win/rc/win/rc.exe.sha1',
+    ],
+  },
+]

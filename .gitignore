@@ -1,0 +1,11 @@
+# Chromium checkout, including its dependencies and build output.
+/src/
+/dist/
+
+# Local gclient and package-manager state.
+/.gclient_*
+/.gcs_entries
+/.cipd/
+/_bad_scm/
+
+.vscode/

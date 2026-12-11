@@ -1,0 +1,32 @@
+diff --git a/build/config/win/BUILD.gn b/build/config/win/BUILD.gn
+index 1edf10346d..cdad3b724b 100644
+--- a/build/config/win/BUILD.gn
++++ b/build/config/win/BUILD.gn
+@@ -17,6 +17,9 @@ import("//build/toolchain/toolchain.gni")
+ assert(is_win)
+ 
+ declare_args() {
++  # Allow a static SDK to use the same CRT as the embedding application.
++  chromium_base_dynamic_crt = is_component_build
++
+   # Turn this on to have the linker output extra timing information.
+   win_linker_timing = false
+ 
+@@ -530,7 +533,7 @@ if (build_with_chromium && current_cpu == target_cpu && host_os == "win") {
+ # See https://msdn.microsoft.com/en-us/library/2kzt1wy3.aspx for a reference of
+ # what each value does.
+ config("default_crt") {
+-  if (is_component_build) {
++  if (chromium_base_dynamic_crt) {
+     # Component mode: dynamic CRT. Since the library is shared, it requires
+     # exceptions or will give errors about things not matching, so keep
+     # exceptions on.
+@@ -553,7 +556,7 @@ config("default_crt") {
+ # when the debug CRT is part of the bottleneck. This also avoids *implicitly*
+ # defining _DEBUG.
+ config("release_crt") {
+-  if (is_component_build) {
++  if (chromium_base_dynamic_crt) {
+     cflags = [ "/MD" ]
+ 
+     # /MD specifies msvcrt.lib as the CRT library, which is the dynamic+release

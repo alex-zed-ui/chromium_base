@@ -1,18 +1,28 @@
 import("//build/config/clang/clang.gni")
 import("//build/config/rust.gni")
 
-assert(is_win && current_cpu == "x64" && !is_component_build,
-       "This archive uses the Windows x64 static Chromium configuration.")
+assert(!is_component_build &&
+           ((is_win && current_cpu == "x64") ||
+            (is_mac && current_cpu == "arm64")),
+       "This archive supports static Windows x64 and macOS arm64 builds.")
 assert(
     !rust_prebuilt_stdlib,
     "The archive expects the Chromium-built Rust standard library in {{rlibs}}.")
 
-_llvm_bin = "$clang_base_path/bin/lld-link.exe"
-_builtins = "$clang_base_path/lib/clang/$clang_version/lib/windows/clang_rt.builtins-x86_64.lib"
+if (is_win) {
+  _llvm_bin = "$clang_base_path/bin/lld-link.exe"
+  _builtins = "$clang_base_path/lib/clang/$clang_version/lib/windows/clang_rt.builtins-x86_64.lib"
+} else {
+  _mac_archive = "scripts/archive-mac.mjs"
+}
 
 if (current_toolchain == default_toolchain) {
   group("base_lib") {
-    deps = [ ":archive(:coff_archive)" ]
+    if (is_win) {
+      deps = [ ":archive(:coff_archive)" ]
+    } else {
+      deps = [ ":archive(:mac_archive)" ]
+    }
   }
 
   # Let GN collect the C and C++ objects directly, including source sets,
@@ -27,33 +37,56 @@ if (current_toolchain == default_toolchain) {
     ]
   }
 
-  toolchain("coff_archive") {
-    tool("link") {
-      librarian = rebase_path(_llvm_bin, root_build_dir)
-      builtins = rebase_path(_builtins, root_build_dir)
-      command =
-          "\"$librarian\" /lib /nologo /out:\"{{output}}\" @\"{{output}}.rsp\""
-      outputs = [ "{{output_dir}}/{{target_output_name}}.lib" ]
-      rspfile = "{{output}}.rsp"
+  if (is_win) {
+    toolchain("coff_archive") {
+      tool("link") {
+        librarian = rebase_path(_llvm_bin, root_build_dir)
+        builtins = rebase_path(_builtins, root_build_dir)
+        command =
+            "\"$librarian\" /lib /nologo /out:\"{{output}}\" @\"{{output}}.rsp\""
+        outputs = [ "{{output_dir}}/{{target_output_name}}.lib" ]
+        rspfile = "{{output}}.rsp"
 
-      # The SDK consumer links Windows import libraries. Of the libraries GN
-      # passes through {{libs}}, only the Clang builtins belong in this archive.
-      rspfile_content = "{{inputs_newline}} {{rlibs}} \"$builtins\""
-      description = "LIB {{output}}"
+        # The consumer links Windows import libraries. Only the Clang builtins
+        # from {{libs}} belong in this archive.
+        rspfile_content = "{{inputs_newline}} {{rlibs}} \"$builtins\""
+        description = "LIB {{output}}"
+      }
+    }
+  } else {
+    # Keep the default link edge available to inspect Darwin system libraries
+    # and frameworks without making it part of the SDK archive.
+    executable("base_probe") {
+      sources = [ "example/main.cc" ]
+      deps = [ "//base" ]
+    }
+
+    toolchain("mac_archive") {
+      tool("link") {
+        script = rebase_path(_mac_archive, root_build_dir)
+        command = "node \"$script\" \"{{output}}\" \"{{output}}.rsp\""
+        outputs = [ "{{output_dir}}/lib{{target_output_name}}.a" ]
+        rspfile = "{{output}}.rsp"
+        rspfile_content = "{{inputs_newline}} {{rlibs}}"
+        description = "LIBTOOL {{output}}"
+      }
     }
   }
 } else {
   # GN supplies the transitive native and Rust inputs at a final link edge.
-  # The tool above writes those inputs into a regular COFF archive.
   executable("archive") {
     output_name = "base"
     output_dir = "$root_build_dir/lib"
     no_default_deps = true
     configs = []
-    inputs = [
-      _llvm_bin,
-      _builtins,
-    ]
+    if (is_win) {
+      inputs = [
+        _llvm_bin,
+        _builtins,
+      ]
+    } else {
+      inputs = [ _mac_archive ]
+    }
     deps = [ ":base_native($default_toolchain)" ]
   }
 }

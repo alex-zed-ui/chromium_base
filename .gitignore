@@ -3,9 +3,29 @@
 /dist/
 
 # Local gclient and package-manager state.
+/.tools/
 /.gclient_*
 /.gcs_entries
 /.cipd/
 /_bad_scm/
+
+# macOS Finder and AppleDouble metadata.
+.DS_Store
+.AppleDouble/
+._*
+__MACOSX/
+
+# Xcode user settings, build cache and debug symbols.
+xcuserdata/
+*.xcuserstate
+DerivedData/
+*.dSYM/
+
+# Local CMake builds of the SDK example.
+/build/
+/build-*/
+/example/build/
+/example/build-*/
+CMakeUserPresets.json
 
 .vscode/

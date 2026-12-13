@@ -1,20 +1,18 @@
 import { execFileSync } from 'node:child_process';
 import * as fs from 'node:fs';
 import path from 'node:path';
+import { rootArgs, sourceRoot } from './config.mjs';
+import { depotEnvironment } from './depot.mjs';
 
-function gnBaseTargets(source, build, project) {
-  const entry = project.replaceAll('\\', '/');
-  const args = ['desc', build, '//base/*', '--format=json',
-    '--root-target=' + entry, '--root-pattern=' + entry + ':base_lib'];
-  const json = execFileSync(path.join(source, 'buildtools/win/gn.exe'), args, {
-    cwd: source,
-    env: { ...process.env, DEPOT_TOOLS_WIN_TOOLCHAIN: '0' },
+export function describe(variant, label) {
+  const args = ['desc', variant.build, label, '--format=json', ...rootArgs(variant)];
+  const json = execFileSync(variant.gn, args, {
+    cwd: sourceRoot,
+    env: depotEnvironment(),
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
   });
-  const targets = JSON.parse(json);
-  if (!targets['//base:base']) throw new Error('GN did not describe //base:base');
-  return targets;
+  return JSON.parse(json);
 }
 
 function* generatedHeaders(directory) {
@@ -58,9 +56,12 @@ function includeResolver(roots) {
   };
 }
 
-export function exportHeaders(source, build, project, destination) {
+export function exportHeaders(variant, destination) {
+  const source = sourceRoot;
+  const { build } = variant;
   const gnPath = name => name.startsWith('//') ? path.resolve(source, name.slice(2)) : path.resolve(name);
-  const targets = gnBaseTargets(source, build, project);
+  const targets = describe(variant, '//base/*');
+  if (!targets['//base:base']) throw new Error('GN did not describe //base:base');
   const gen = path.join(build, 'gen');
   const libcxx = path.join(source, 'third_party/libc++/src/include');
   const roots = [...targets['//base:base'].include_dirs.map(gnPath), libcxx];
@@ -74,6 +75,9 @@ export function exportHeaders(source, build, project, destination) {
   }
   for (const name of ['__config_site', '__assertion_handler']) {
     headers.add(path.join(source, 'buildtools/third_party/libc++', name));
+  }
+  if (variant.platform === 'mac') {
+    for (const file of generatedHeaders(path.join(source, 'third_party/libc++abi/src/include'))) headers.add(file);
   }
   for (const name of ['base', 'build']) {
     for (const file of generatedHeaders(path.join(gen, name))) headers.add(file);

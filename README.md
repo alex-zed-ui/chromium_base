@@ -1,8 +1,43 @@
-# Chromium base · Windows x64 静态 SDK
+# Chromium base · macOS arm64 和 Windows x64 静态 SDK
 
-项目固定使用 Chromium `159.0.8154.59`。分发目录按版本和 CRT 命名，每个目录都提供同名的 **`lib/base.lib`**、匹配的头文件、Chromium libc++、clang-cl、lld-link 和 CMake 配置。四种构建均使用 `is_component_build=false`。
+项目固定使用 Chromium `159.0.8154.59`，通过 GN 构建完整的 `//base:base` 和传递依赖，使用 `is_component_build=false`。每个配置独立分发静态库、匹配的头文件、Chromium libc++、Clang、LLD 和 CMake 配置。
 
-## 常用命令
+在项目根目录执行 `node base.mjs sync`。脚本优先使用 PATH 中的 depot_tools，其次查找项目内的 `.tools/depot_tools`，两处均不存在时会从官方仓库下载到后者。依赖不变时可跳过同步。`build` 编译，`export` 导出已编译的库，`package` 依次执行两步，`all` 仅处理本机平台的配置。
+
+## macOS arm64
+
+构建机使用 Apple Silicon、原生 arm64 Node.js 22 或更新版本、Git 和完整 Xcode。首次启动 Xcode 时完成许可和组件安装。可用 `DEVELOPER_DIR` 指定 Xcode，默认优先使用 `/Applications/Xcode.app`。本版本在 Xcode 27.2 上验证。暂不提供 Intel 和 Universal 2 构建。
+
+```sh
+node base.mjs sync
+node base.mjs package all
+```
+
+仅需要 Release 时运行 `node base.mjs package`，仅需要 Debug 时运行 `node base.mjs package Debug`。中间产物分别位于 `src/out/Base-mac-arm64-Release` 和 `src/out/Base-mac-arm64-Debug`。分发目录为 `dist/chromium-base-159.0.8154.59-mac-arm64-Release` 和对应的 `-Debug`。
+
+消费端需要本机 macOS SDK（Xcode 或 Command Line Tools）、CMake 3.22+ 和 Ninja。保留整个 SDK 目录的可执行权限和相对符号链接。用随包工具链配置一个空构建目录，示例如下。
+
+```sh
+sdk="$PWD/dist/chromium-base-159.0.8154.59-mac-arm64-Release"
+cmake -S "$sdk/example" -B /tmp/base-example-release -G Ninja \
+  "-DCMAKE_TOOLCHAIN_FILE=$sdk/clang-mac-arm64.cmake" \
+  "-DChromiumBase_DIR=$sdk" -DCMAKE_BUILD_TYPE=Release
+cmake --build /tmp/base-example-release
+/tmp/base-example-release/base_example
+```
+
+预期输出为 `Chromium base: count=42`。目标最低部署版本为 macOS 13.0。使用 Debug 包时相应切换目录和 `CMAKE_BUILD_TYPE`。自己的项目使用同一配置命令，把 `-S` 指向自己的源目录，在目标定义后添加以下两行。
+
+```cmake
+find_package(ChromiumBase CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE ChromiumBase::base)
+```
+
+SDK 提供 `lib/libbase.a`，CMake 目标传递 C++23、Chromium libc++ 的 ABI 配置、禁用异常和 RTTI 的选项以及 macOS 系统库和框架。详见 [macOS 使用说明模板](gn/USAGE.mac.md)。在项目根目录运行 `node tests/sdk.mjs "$sdk" Release` 可验证搬迁后的 SDK。
+
+## Windows x64
+
+### 常用命令
 
 在含 `base.mjs` 的项目目录运行。已同步过当前版本的机器可以直接执行第二条。
 
@@ -22,9 +57,7 @@ node base.mjs package all
 
 `build`、`export`、`package` 支持 `MD`、`MT`、`MDd`、`MTd` 和 `all`，省略参数时使用 `MD`。中断构建后可重新运行同一命令，Ninja 会复用该配置已有的对象文件。
 
-## 首次安装环境
-
-1. 安装 Visual Studio 和 Windows SDK
+### 首次安装环境
 
 1. 安装 **Visual Studio 2026（18.0 或更高版本）**。在 Visual Studio Installer 中勾选「使用 C++ 的桌面开发」，在安装详细信息中选上 MSVC x64/x86 生成工具，以及对应的 C++ MFC 和 ATL 组件。[Visual Studio 下载](https://visualstudio.microsoft.com/downloads/)
 2. 安装 **Windows 11 SDK 10.0.28000.2270**。这个版本的头文件和库安装在 `10.0.28000.0` 目录，两个版本号对应同一套 SDK。可以通过 Visual Studio Installer 安装，也可以使用独立安装包。[Windows SDK 下载](https://developer.microsoft.com/windows/downloads/windows-sdk/)
@@ -32,7 +65,7 @@ node base.mjs package all
 
 4. 安装 Git for Windows 和 Node.js 22 或更新的 LTS 版本。脚本只用 Node.js 标准库。[Git for Windows](https://git-scm.com/downloads/win) · [Node.js](https://nodejs.org/zh-cn/download)
 
-在 PowerShell 中安装和初始化 depot_tools。示例安装路径可替换，后续终端也需要把这个目录加到 PATH。
+如需自行管理 depot_tools，可在 PowerShell 中安装和初始化。示例安装路径可替换，后续终端也需要把这个目录加到 PATH。
 
 ```powershell
 git clone https://chromium.googlesource.com/chromium/tools/depot_tools.git D:\depot_tools
@@ -49,7 +82,7 @@ cmd.exe /d /c gclient
 
 在项目根目录运行 `git -C src diff HEAD -- build/config/win/BUILD.gn` 可以查看当前源码相对上游的修改。升级 Chromium 时，请随固定提交一起核对和更新补丁。
 
-## 产物与分发
+### 产物与分发
 
 | CRT | 配置 | 构建产物 | 分发目录（位于 `dist/`） |
 |---|---|---|---|

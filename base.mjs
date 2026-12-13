@@ -1,31 +1,25 @@
-import { crtOptions } from './scripts/config.mjs';
+import { hostPlatform, variants } from './scripts/config.mjs';
 
-const help = `Chromium base · Windows x64
+const help = `Chromium base · Windows x64 / macOS arm64
 
   node base.mjs sync               下载源码、同步所需依赖和工具链
-  node base.mjs build   [CRT|all]  编译静态库
-  node base.mjs export  [CRT|all]  导出已编译的库、头文件和 CMake 配置
-  node base.mjs package [CRT|all]  编译并导出 SDK
+  node base.mjs build   [config|all]  编译静态库
+  node base.mjs export  [config|all]  导出已编译的库、头文件和 CMake 配置
+  node base.mjs package [config|all]  编译并导出 SDK
 
-  CRT 默认 MD，可选 MD、MDd、MT、MTd，all 依次处理四种配置。`;
+  macOS arm64 默认 Release，可选 Release、Debug。
+  Windows x64 默认 MD，可选 MD、MDd、MT、MTd。all 依次处理本平台的所有配置。`;
 
-function selectVariants(choice = 'MD') {
-  if (choice.toLowerCase() === 'all') return crtOptions;
-  const variant = crtOptions.find(crt => crt.toLowerCase() === choice.toLowerCase());
-  if (!variant) throw new Error(`未知 CRT「${choice}」。可选 ${crtOptions.join('、')}、all。`);
-  return [variant];
-}
-
-async function runVariant(command, crt) {
-  console.log(`\n[${command}] Windows x64 /${crt}`);
+async function runVariant(command, variant) {
+  console.log(`\n[${command}] ${variant.platform}-${variant.arch} ${variant.name}`);
   if (command !== 'export') {
     const { buildVariant } = await import('./scripts/build.mjs');
-    const library = await buildVariant(crt);
+    const library = await buildVariant(variant);
     console.log(`静态库：${library}`);
   }
   if (command !== 'build') {
     const { exportVariant } = await import('./scripts/export.mjs');
-    const sdk = await exportVariant(crt);
+    const sdk = await exportVariant(variant);
     console.log(`SDK：${sdk}`);
   }
 }
@@ -36,6 +30,7 @@ async function main(args) {
     console.log(help);
     return;
   }
+  const platform = hostPlatform();
   if (command === 'sync' && args.length === 1) {
     const { syncSource } = await import('./scripts/sync.mjs');
     await syncSource();
@@ -44,7 +39,7 @@ async function main(args) {
   if (!['build', 'export', 'package'].includes(command) || args.length > 2) {
     throw new Error(help);
   }
-  for (const crt of selectVariants(choice)) await runVariant(command, crt);
+  for (const variant of variants(platform, choice)) await runVariant(command, variant);
 }
 
 main(process.argv.slice(2)).catch(error => {

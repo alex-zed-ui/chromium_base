@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSy
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { projectRoot, sourceRoot } from './config.mjs';
+import { depotEnvironment, findGclient, localDepot } from './depot.mjs';
 import { ensureCrtPatch } from './patch.mjs';
 
 const git = process.platform === 'win32' ? 'git.exe' : 'git';
@@ -74,6 +75,14 @@ async function checkoutSource() {
   const head = currentHead();
   if (head === revision) {
     console.log(`Using existing Chromium checkout at ${revision}.`);
+    if (existsSync(path.join(sourceRoot, '.git/info/sparse-checkout'))) {
+      // Extend existing checkouts without dropping the user's own sparse paths.
+      const rules = readFileSync(path.join(projectRoot, 'sparse-checkout.txt'), 'utf8').split(/\r?\n/);
+      const current = new Set(gitValue('sparse-checkout', 'list').split(/\r?\n/));
+      const extra = rules.filter(line => line && !line.startsWith('#') && !current.has(line));
+      if (extra.length) run(git, ['-C', sourceRoot, 'sparse-checkout', 'add', '--stdin'],
+        { input: extra.join('\n') + '\n', stdio: ['pipe', 'inherit', 'inherit'] });
+    }
     return;
   }
   if (head) throw new Error(`Existing src is at ${head}. The project expects ${revision}.`);
@@ -91,21 +100,31 @@ async function checkoutSource() {
   if (currentHead() !== revision) throw new Error('Chromium revision verification failed.');
 }
 
-function gclientCommand() {
-  const name = process.platform === 'win32' ? 'gclient.bat' : 'gclient';
-  for (const dir of (process.env.PATH ?? '').split(path.delimiter).filter(Boolean)) {
-    const file = path.resolve(dir.replace(/^"|"$/g, ''), name);
-    if (existsSync(file)) return file;
-  }
-  throw new Error(`Add Chromium depot_tools to PATH so ${name} can be found.`);
+async function installDepotTools() {
+  if (existsSync(localDepot)) throw new Error(`Missing usable gclient in ${localDepot}.`);
+  const url = 'https://chromium.googlesource.com/chromium/tools/depot_tools.git';
+  const parent = path.dirname(localDepot);
+  mkdirSync(parent, { recursive: true });
+  await retry('depot_tools clone', () => {
+    const stage = mkdtempSync(path.join(parent, 'depot_tools-'));
+    try {
+      run(git, ['clone', '-c', 'core.autocrlf=false', url, stage]);
+      if (!findGclient([stage])) throw new Error('Downloaded depot_tools has no usable gclient.');
+      renameSync(stage, localDepot);
+    } finally {
+      rmSync(stage, { recursive: true, force: true });
+    }
+  });
+  return findGclient([localDepot]);
 }
 
 async function syncDependencies(gclient) {
+  const env = depotEnvironment({ gclient, sync: true });
   if (process.platform !== 'win32') {
-    await retry('gclient sync', () => run(gclient, ['sync', '--no-history']));
+    await retry('gclient sync', () => run(gclient, ['sync', '--no-history'], { env }));
     return;
   }
-  const env = { ...process.env, BASE_SYNC_GCLIENT: gclient, DEPOT_TOOLS_WIN_TOOLCHAIN: '0' };
+  env.BASE_SYNC_GCLIENT = gclient;
   // Expand the quoted batch path once, without CALL reparsing PATH characters.
   const args = ['/d', '/v:off', '/s', '/c', '""%BASE_SYNC_GCLIENT%" sync --no-history"'];
   await retry('gclient sync', () => run(process.env.ComSpec || 'cmd.exe', args,
@@ -113,8 +132,8 @@ async function syncDependencies(gclient) {
 }
 
 export async function syncSource() {
-  const gclient = gclientCommand();
+  const gclient = findGclient() ?? await installDepotTools();
   await checkoutSource();
   await syncDependencies(gclient);
-  ensureCrtPatch();
+  if (process.platform === 'win32') ensureCrtPatch();
 }

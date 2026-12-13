@@ -2,7 +2,8 @@
 # GN reads build metadata across the tree when generating //base:base.
 *.gn
 *.gni
-/.gitattributes
+# Prefetch nested Git attributes together with the selected files.
+.gitattributes
 /.gitignore
 /.gitmodules
 /DEPS
@@ -19,6 +20,7 @@
 
 # Version, branding, build inputs and hook inputs.
 /chrome/VERSION
+/chrome/app/app-Info.plist
 /chrome/app/theme/chromium/BRANDING
 /chrome/build/android-arm.orderfile.txt
 /chrome/build/android-arm64.orderfile.txt

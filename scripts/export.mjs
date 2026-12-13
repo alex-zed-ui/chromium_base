@@ -2,8 +2,9 @@ import * as fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { buildDirectory, crtOptions, projectRoot, sourceRoot } from './config.mjs';
+import { hostPlatform, projectRoot, sourceRoot, variants } from './config.mjs';
 import { exportHeaders } from './headers.mjs';
+import { macSettings } from './mac.mjs';
 
 const dist = path.join(projectRoot, 'dist');
 const llvm = path.join(sourceRoot, 'third_party/llvm-build/Release+Asserts');
@@ -69,18 +70,18 @@ function compileSettings(build, crt) {
   return file.match(/^defines = (.+)$/m)[1].trim().split(/\s+/).filter(f => names.test(f)).map(f => f.slice(2)).join(' ');
 }
 
-function renderTemplates(stage, values) {
+function renderTemplates(stage, values, mac) {
   for (const [source, dest] of [
-    ['ChromiumBaseConfig.cmake', 'ChromiumBaseConfig.cmake'],
-    ['clang-win-x64.cmake', 'clang-win-x64.cmake'],
-    ['USAGE.md', 'README.md'],
+    [mac ? 'ChromiumBaseConfig.mac.cmake' : 'ChromiumBaseConfig.cmake', 'ChromiumBaseConfig.cmake'],
+    [mac ? 'clang-mac-arm64.cmake' : 'clang-win-x64.cmake'],
+    [mac ? 'USAGE.mac.md' : 'USAGE.md', 'README.md'],
   ]) {
     const template = fs.readFileSync(path.join(projectRoot, 'gn', source), 'utf8');
     const output = template.replace(/@([A-Z_]+)@/g, (token, name) => {
       if (!(name in values)) throw new Error('Unknown SDK template variable ' + token);
       return values[name];
     });
-    fs.writeFileSync(path.join(stage, dest), output);
+    fs.writeFileSync(path.join(stage, dest ?? source), output);
   }
 }
 
@@ -125,16 +126,22 @@ function copyLicenseMetadata(licenses, component) {
   }
 }
 
-function copyTools(stage) {
-  for (const exe of ['clang-cl.exe', 'lld-link.exe']) {
+function copyTools(stage, mac) {
+  for (const exe of mac ? ['clang', 'ld64.lld'] : ['clang-cl.exe', 'lld-link.exe']) {
     copy(path.join(llvm, 'bin', exe), path.join(stage, 'toolchain/bin', exe));
   }
+  if (mac) fs.symlinkSync('clang', path.join(stage, 'toolchain/bin/clang++'));
   const resource = path.join(llvm, 'lib/clang');
   const versions = directories(resource).filter(name => /^\d+$/.test(name));
   if (versions.length !== 1) throw new Error('Expected one Clang resource version under ' + resource);
   const from = path.join(resource, versions[0]);
   const to = path.join(stage, 'toolchain/lib/clang', versions[0]);
   fs.cpSync(path.join(from, 'include'), path.join(to, 'include'), { recursive: true });
+  if (mac) {
+    const runtime = 'lib/darwin/libclang_rt.osx.a';
+    copy(path.join(from, runtime), path.join(to, runtime));
+    return;
+  }
   const builtins = 'lib/windows/clang_rt.builtins-x86_64.lib';
   copy(path.join(from, builtins), path.join(to, builtins));
 }
@@ -171,32 +178,40 @@ async function publish(stage, sdk) {
   if (fs.existsSync(backup)) fs.rmSync(backup, { recursive: true, maxRetries: 4 });
 }
 
-export async function exportVariant(crt) {
-  const build = buildDirectory(crt);
-  const version = chromiumVersion();
-  const debug = crt.endsWith('d');
+function windowsSettings({ crt, debug, build, archive }) {
   const dynamic = crt.startsWith('MD');
   const suffix = debug ? 'd' : '';
-  const archive = path.join(build, 'lib/base.lib');
-  const settings = {
-    CRT: crt, CHROMIUM_VERSION: version, BUILD_TYPE: debug ? 'Debug' : 'Release',
+  verifyArchiveRuntime(archive, (dynamic ? 'msvcrt' : 'libcmt') + suffix);
+  return {
+    CRT: crt,
     CMAKE_RUNTIME: 'MultiThreaded' + (debug ? 'Debug' : '') + (dynamic ? 'DLL' : ''),
     CRT_CXX_LIB: (dynamic ? 'msvcprt' : 'libcpmt') + suffix,
     BUILD_DEFINES: compileSettings(build, crt),
   };
-  verifyArchiveRuntime(archive, (dynamic ? 'msvcrt' : 'libcmt') + suffix);
+}
+
+export async function exportVariant(variant) {
+  const { build, archive, library, name, platform, arch, debug } = variant;
+  const mac = platform === 'mac';
+  const version = chromiumVersion();
   fs.mkdirSync(dist, { recursive: true });
-  const sdk = path.join(dist, 'chromium-base-' + version + '-win-x64-' + crt);
-  const stage = fs.mkdtempSync(path.join(dist, '.export-' + crt + '-'));
+  const sdk = path.join(dist, `chromium-base-${version}-${platform}-${arch}-${name}`);
+  const stage = fs.mkdtempSync(path.join(dist, '.export-' + name + '-'));
   try {
-    const count = exportHeaders(sourceRoot, build, projectRoot, path.join(stage, 'include'));
-    copy(archive, path.join(stage, 'lib/base.lib'));
-    renderTemplates(stage, settings);
-    for (const file of ['CMakeLists.txt', 'main.cc']) copy(path.join(projectRoot, 'example', file), path.join(stage, 'example', file));
-    copyTools(stage);
+    const include = path.join(stage, 'include');
+    const count = exportHeaders(variant, include);
+    const settings = mac ? macSettings(variant, include) : windowsSettings(variant);
+    copy(archive, path.join(stage, 'lib', library));
+    renderTemplates(stage, {
+      ...settings, CHROMIUM_VERSION: version, BUILD_TYPE: debug ? 'Debug' : 'Release',
+    }, mac);
+    const files = ['CMakeLists.txt', 'main.cc'];
+    if (mac) files.push('apple.mm');
+    for (const file of files) copy(path.join(projectRoot, 'example', file), path.join(stage, 'example', file));
+    copyTools(stage, mac);
     collectLicenses(stage, build);
     await publish(stage, sdk);
-    console.log('Exported ' + count + ' headers and lib/base.lib to ' + sdk);
+    console.log(`Exported ${count} headers and lib/${library} to ${sdk}`);
     return sdk;
   } finally {
     fs.rmSync(stage, { recursive: true, force: true });
@@ -204,6 +219,6 @@ export async function exportVariant(crt) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  if (!crtOptions.includes(process.argv[2]) || process.argv.length !== 3) throw new Error('Usage: node scripts/export.mjs MT|MD|MTd|MDd');
-  await exportVariant(process.argv[2]);
+  if (process.argv.length !== 3) throw new Error('Usage: node scripts/export.mjs <config>');
+  for (const variant of variants(hostPlatform(), process.argv[2])) await exportVariant(variant);
 }

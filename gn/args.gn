@@ -3,3 +3,6 @@ is_component_build = false
 is_official_build = false
 use_remoteexec = false
 use_siso = false
+
+# The SDK only needs native protos. Skip protoc-gen-js and its separate checkout.
+enable_js_protobuf = false

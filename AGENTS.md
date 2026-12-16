@@ -57,6 +57,24 @@ chromium_base/
 - 主仓库文件缺失时检查 `sparse-checkout.txt`。外部 Git 仓库、CIPD、GCS 工具包及 hooks 缺失时检查 `DEPS.base`。保持精简检出，保留现有提交校验。升级时一起核对 `.gclient`、该提交的 `src/DEPS`、工具哈希、GN 参数、CRT 补丁、模板和文档中的版本。
 - 工具和 SDK 路径应当可搬迁。在 CMake 中使用 `CMAKE_CURRENT_LIST_DIR` 和本机 SDK 探测，禁止写入开发机绝对路径。发布时保留暂存目录和失败回滚机制，逐配置配套分发库、头文件、工具链和许可证。
 
+### AI 协作署名
+
+凡使用 AI 大模型或 AI Agent 工具完成的修改，提交时必须在 commit 消息末尾添加 `Co-authored-by:` 署名。署名与正文之间空一行，按实际使用的模型名称、版本和提供方邮箱填写。
+
+示例: `Co-authored-by: Agent工具(可选) 大模型名称及版本 <github关联邮箱>`
+
+比如使用 Codex 6.3 Astra 时写作
+
+```text
+Co-authored-by: Codex 6.3 Astra <noreply@openai.com>
+```
+
+使用 Claude Code 的 Opus 4.8 时写作
+
+```text
+Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>
+```
+
 ## 构建入口
 
 从 `node base.mjs help` 查看命令。首次构建或依赖变更时执行 `node base.mjs sync`。优先使用 PATH 中的 depot_tools，其次使用 `.tools/depot_tools`，都没有时自动下载。首次同步需能访问 Chromium 的源码、工具包和上游依赖服务。

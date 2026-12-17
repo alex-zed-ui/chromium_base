@@ -1,6 +1,6 @@
 # Chromium base · macOS arm64 和 Windows x64 静态 SDK
 
-项目固定使用 Chromium `159.0.8154.59`，通过 GN 构建完整的 `//base:base` 和传递依赖，使用 `is_component_build=false`。每个配置独立分发静态库、匹配的头文件、Chromium libc++、Clang、LLD 和 CMake 配置。
+项目固定使用 Chromium `159.0.8154.59`，通过 GN 构建完整的 `//base:base` 和传递依赖，使用 `is_component_build=false`。每个预编译 SDK 都包含静态库、匹配的头文件、Chromium libc++、Clang、LLD 和 CMake 配置。
 
 在项目根目录执行 `node base.mjs sync`。脚本优先使用 PATH 中的 depot_tools，其次查找项目内的 `.tools/depot_tools`，两处均不存在时会从官方仓库下载到后者。依赖不变时可跳过同步。`build` 编译，`export` 导出已编译的库，`package` 依次执行两步，`all` 仅处理本机平台的配置。
 
@@ -46,16 +46,17 @@ node base.mjs sync
 node base.mjs package all
 ```
 
-只需要常用的 Release `/MD` 包时，运行 `node base.mjs package MD`。也可以单独执行编译和导出：
+按项目使用的 C 运行库（CRT）选择 SDK。动态 CRT 用 `node base.mjs package MD`，静态 CRT 用 `node base.mjs package MT`。每个 SDK 都包含 Debug 和 Release 两套静态库及配套头文件。
 
 | 命令 | 作用 |
 |---|---|
 | `node base.mjs sync` | 稀疏检出固定提交，同步依赖和工具，最后应用项目补丁 |
-| `node base.mjs build MD` | 增量构建该配置的 `lib/base.lib` |
-| `node base.mjs export MD` | 把该配置已经编好的静态库、头文件及工具链导出成 SDK |
-| `node base.mjs package all` | 依次构建并导出四个独立的 SDK |
+| `node base.mjs build MD` | 只编译 `/MD` 的 Release 静态库 |
+| `node base.mjs build MDd` | 只编译 `/MDd` 的 Debug 静态库 |
+| `node base.mjs export MD` | 用已编好的 `/MD` 和 `/MDd` 两套产物导出动态 CRT SDK |
+| `node base.mjs package all` | 编译四种 CRT 配置，导出 MD 和 MT 两个 SDK |
 
-`build`、`export`、`package` 支持 `MD`、`MT`、`MDd`、`MTd` 和 `all`，省略参数时使用 `MD`。中断构建后可重新运行同一命令，Ninja 会复用该配置已有的对象文件。
+配置名不区分大小写，默认 `MD`。`build` 可单独选择 `MD`、`MDd`、`MT`、`MTd`，或用 `all` 编译全部配置。`package` 和 `export` 按 `MD`、`MT` 或 `all` 处理整包，兼容旧参数 `MDd` 和 `MTd`，分别等同于 `MD` 和 `MT`。`export` 需要两套配置都已编译完成。中断构建后可重新运行同一命令，Ninja 会复用已有对象文件。
 
 ### 首次安装环境
 
@@ -84,22 +85,52 @@ cmd.exe /d /c gclient
 
 ### 产物与分发
 
-| CRT | 配置 | 构建产物 | 分发目录（位于 `dist/`） |
-|---|---|---|---|
-| `/MD` | Release，动态 CRT | `src/out/Base-MD/lib/base.lib` | `chromium-base-159.0.8154.59-win-x64-MD/` |
-| `/MT` | Release，静态 CRT | `src/out/BaseRelease/lib/base.lib` | `chromium-base-159.0.8154.59-win-x64-MT/` |
-| `/MDd` | Debug，动态 CRT | `src/out/Base-MDd/lib/base.lib` | `chromium-base-159.0.8154.59-win-x64-MDd/` |
-| `/MTd` | Debug，静态 CRT | `src/out/Base-MTd/lib/base.lib` | `chromium-base-159.0.8154.59-win-x64-MTd/` |
+| 分发目录 | Release | Debug |
+|---|---|---|
+| `dist/chromium-base-win-x64-md/` | `/MD` · `src/out/Base-MD` | `/MDd` · `src/out/Base-MDd` |
+| `dist/chromium-base-win-x64-mt/` | `/MT` · `src/out/BaseRelease` | `/MTd` · `src/out/Base-MTd` |
+
+每个构建目录的静态库位于 `lib/base.lib`。导出时，脚本为每种配置收集完整的头文件，包括 `include/gen/` 下的 GN 生成头。两个配置共用 SDK 根目录下的工具链、许可证、示例和 CMake 文件。
+
+```text
+chromium-base-win-x64-md/
+├── Debug/
+│   ├── include/
+│   └── lib/base.lib
+├── Release/
+│   ├── include/
+│   └── lib/base.lib
+├── toolchain/
+├── licenses/
+├── example/
+├── ChromiumBaseConfig.cmake
+├── clang-win-x64.cmake
+└── README.md
+```
 
 `/MT` 沿用已有的 `BaseRelease` 构建目录。CRT 补丁让静态 base 能独立选择动态或静态 CRT。`/MD` 和 `/MDd` 使用动态 CRT 的内存分配器，并关闭依赖全局 PartitionAlloc 分配器的 BackupRefPtr、指针压缩和 alloc-token 配置。请使用同一包内的头文件和库。项目根目录的 GN 目标负责将 C/C++、汇编、Rust、libc++ 和 Clang 内置函数归档。[GN 归档目标](BUILD.gn)
 
-复制所需的**整个分发目录**到目标机器。以 `/MD` 为例，在 x64 VS Developer PowerShell 中运行：
+### 使用预编译 SDK
+
+复制所需的**整个分发目录**到目标机器，安装 Visual Studio C++ 桌面工具（含 ATL）、Windows SDK、CMake 3.22+ 和 Ninja。以 MD 包为例，在 x64 VS Developer PowerShell 中用 Ninja Multi-Config 配置一次，即可在同一构建目录切换 Release 和 Debug。
 
 ```powershell
-$sdk = 'D:\sdk\chromium-base-159.0.8154.59-win-x64-MD'
-cmake -S "$sdk/example" -B build-MD -G Ninja "-DCMAKE_TOOLCHAIN_FILE=$sdk/clang-win-x64.cmake" "-DChromiumBase_DIR=$sdk" -DCMAKE_BUILD_TYPE=Release
-cmake --build build-MD
-.\build-MD\base_example.exe
+$sdk = 'D:\sdk\chromium-base-win-x64-md'
+cmake -S "$sdk/example" -B build-md -G "Ninja Multi-Config" `
+  "-DCMAKE_TOOLCHAIN_FILE=$sdk/clang-win-x64.cmake" "-DChromiumBase_DIR=$sdk"
+cmake --build build-md --config Release
+.\build-md\Release\base_example.exe
+cmake --build build-md --config Debug
+.\build-md\Debug\base_example.exe
 ```
 
-在自己的 CMake 项目中使用 `find_package(ChromiumBase CONFIG REQUIRED)` 和 `target_link_libraries(my_app PRIVATE ChromiumBase::base)`。消费项目使用所选 SDK 的编译器、libc++ 和 CRT；目标机提供 Visual Studio C++ 工具及 Windows SDK。每个分发目录自带该 CRT 的 README 和可运行示例。
+两个示例都应输出 `Chromium base: count=42`。切换到 MT 包时将 `$sdk` 指向 `chromium-base-win-x64-mt`，并换用新的构建目录（如 `build-mt`）。
+
+接入自己的项目时，将 `-S` 指向项目源码目录，在目标定义后添加以下两行。
+
+```cmake
+find_package(ChromiumBase CONFIG REQUIRED)
+target_link_libraries(my_app PRIVATE ChromiumBase::base)
+```
+
+将 `ChromiumBase_DIR` 指向 SDK 根目录。CMake 自动匹配头文件、静态库和 CRT。`Debug` 使用 `Debug/`，`Release`、`RelWithDebInfo` 和 `MinSizeRel` 使用 `Release/`。使用随包编译器和 libc++，避免手动覆盖 CRT 编译选项。详见 [Windows 使用说明模板](gn/USAGE.md)。

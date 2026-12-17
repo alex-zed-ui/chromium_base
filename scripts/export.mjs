@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
-import { hostPlatform, projectRoot, sourceRoot, variants } from './config.mjs';
+import { hostPlatform, projectRoot, sdkGroups, sourceRoot } from './config.mjs';
 import { exportHeaders } from './headers.mjs';
 import { macSettings } from './mac.mjs';
 
@@ -67,7 +67,7 @@ function compileSettings(build, crt) {
   const runtimes = flags.filter(f => /^\/M[DT]d?$/.test(f));
   if (runtimes.join() !== '/' + crt || !flags.includes('-m64')) throw new Error('Expected x64 /' + crt + ' in ' + build);
   const names = /^-D(?:DCHECK_ALWAYS_ON|NDEBUG|_DEBUG|_HAS_ITERATOR_DEBUGGING|_ITERATOR_DEBUG_LEVEL|DYNAMIC_ANNOTATIONS_ENABLED|NVALGRIND)(?:=|$)/;
-  return file.match(/^defines = (.+)$/m)[1].trim().split(/\s+/).filter(f => names.test(f)).map(f => f.slice(2)).join(' ');
+  return file.match(/^defines = (.+)$/m)[1].trim().split(/\s+/).filter(f => names.test(f)).map(f => f.slice(2)).join(';');
 }
 
 function renderTemplates(stage, values, mac) {
@@ -90,7 +90,7 @@ function directories(root) {
   return fs.readdirSync(root, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name);
 }
 
-function collectLicenses(stage, build) {
+function collectLicenses(stage, components) {
   const licenses = path.join(stage, 'licenses');
   copy(path.join(sourceRoot, 'LICENSE'), path.join(licenses, 'Chromium-LICENSE'));
   copy(path.join(sourceRoot, 'third_party/llvm-libc/src/LICENSE.TXT'), path.join(licenses, 'LLVM-LICENSE.txt'));
@@ -98,9 +98,12 @@ function collectLicenses(stage, build) {
   copy(path.join(rust, 'COPYRIGHT-library.html'), path.join(licenses, 'rust/COPYRIGHT-library.html'));
   fs.cpSync(path.join(rust, 'licenses'), path.join(licenses, 'rust/licenses'), { recursive: true });
 
-  const components = new Set();
+  for (const component of components) copyLicenseMetadata(licenses, component);
+}
+
+function addComponents(components, include, build) {
   for (const parent of ['third_party', 'base/third_party']) {
-    for (const root of [path.join(stage, 'include'), path.join(build, 'obj')]) {
+    for (const root of [include, path.join(build, 'obj')]) {
       for (const name of directories(path.join(root, parent))) components.add(path.join(parent, name));
     }
   }
@@ -108,7 +111,6 @@ function collectLicenses(stage, build) {
   for (const crate of directories(crates)) {
     for (const version of directories(path.join(crates, crate))) components.add(path.join('third_party/rust', crate, version));
   }
-  for (const component of components) copyLicenseMetadata(licenses, component);
 }
 
 function copyLicenseMetadata(licenses, component) {
@@ -178,40 +180,59 @@ async function publish(stage, sdk) {
   if (fs.existsSync(backup)) fs.rmSync(backup, { recursive: true, maxRetries: 4 });
 }
 
-function windowsSettings({ crt, debug, build, archive }) {
-  const dynamic = crt.startsWith('MD');
-  const suffix = debug ? 'd' : '';
-  verifyArchiveRuntime(archive, (dynamic ? 'msvcrt' : 'libcmt') + suffix);
+function windowsSettings([release, debug]) {
+  const dynamic = release.crt === 'MD';
+  const runtime = dynamic ? 'msvcrt' : 'libcmt';
+  verifyArchiveRuntime(release.archive, runtime);
+  verifyArchiveRuntime(debug.archive, runtime + 'd');
   return {
-    CRT: crt,
-    CMAKE_RUNTIME: 'MultiThreaded' + (debug ? 'Debug' : '') + (dynamic ? 'DLL' : ''),
-    CRT_CXX_LIB: (dynamic ? 'msvcprt' : 'libcpmt') + suffix,
-    BUILD_DEFINES: compileSettings(build, crt),
+    CRT: release.crt,
+    CMAKE_RUNTIME: 'MultiThreaded$<$<CONFIG:Debug>:Debug>' + (dynamic ? 'DLL' : ''),
+    CRT_CXX_LIB: dynamic ? 'msvcprt' : 'libcpmt',
+    RELEASE_DEFINES: compileSettings(release.build, release.crt),
+    DEBUG_DEFINES: compileSettings(debug.build, debug.crt),
   };
 }
 
-export async function exportVariant(variant) {
-  const { build, archive, library, name, platform, arch, debug } = variant;
+function exportFiles(stage, group, mac) {
+  const components = new Set();
+  for (const variant of group) {
+    const mode = variant.debug ? 'Debug' : 'Release';
+    const root = mac ? stage : path.join(stage, mode);
+    const include = path.join(root, 'include');
+    const count = exportHeaders(variant, include);
+    copy(variant.archive, path.join(root, 'lib', variant.library));
+    addComponents(components, include, variant.build);
+    console.log(`[${variant.name}] Exported ${count} headers and lib/${variant.library}`);
+  }
+  collectLicenses(stage, components);
+  copyTools(stage, mac);
+  const files = ['CMakeLists.txt', 'main.cc'];
+  if (mac) files.push('apple.mm');
+  for (const file of files) copy(path.join(projectRoot, 'example', file), path.join(stage, 'example', file));
+}
+
+export async function exportSdk(group) {
+  const { name, platform, arch } = group[0];
   const mac = platform === 'mac';
   const version = chromiumVersion();
+  const sdkName = mac ? `chromium-base-${version}-mac-${arch}-${name}`
+                      : `chromium-base-win-${arch}-${name.toLowerCase()}`;
+  for (const variant of group) {
+    if (!fs.existsSync(variant.archive)) {
+      throw new Error(`Missing ${variant.archive}. Run "node base.mjs package ${name}" to build the complete SDK.`);
+    }
+  }
   fs.mkdirSync(dist, { recursive: true });
-  const sdk = path.join(dist, `chromium-base-${version}-${platform}-${arch}-${name}`);
+  const sdk = path.join(dist, sdkName);
   const stage = fs.mkdtempSync(path.join(dist, '.export-' + name + '-'));
   try {
-    const include = path.join(stage, 'include');
-    const count = exportHeaders(variant, include);
-    const settings = mac ? macSettings(variant, include) : windowsSettings(variant);
-    copy(archive, path.join(stage, 'lib', library));
+    exportFiles(stage, group, mac);
+    const settings = mac ? macSettings(group[0], path.join(stage, 'include')) : windowsSettings(group);
     renderTemplates(stage, {
-      ...settings, CHROMIUM_VERSION: version, BUILD_TYPE: debug ? 'Debug' : 'Release',
+      ...settings, CHROMIUM_VERSION: version, SDK_NAME: sdkName, BUILD_TYPE: name,
     }, mac);
-    const files = ['CMakeLists.txt', 'main.cc'];
-    if (mac) files.push('apple.mm');
-    for (const file of files) copy(path.join(projectRoot, 'example', file), path.join(stage, 'example', file));
-    copyTools(stage, mac);
-    collectLicenses(stage, build);
     await publish(stage, sdk);
-    console.log(`Exported ${count} headers and lib/${library} to ${sdk}`);
     return sdk;
   } finally {
     fs.rmSync(stage, { recursive: true, force: true });
@@ -220,5 +241,5 @@ export async function exportVariant(variant) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   if (process.argv.length !== 3) throw new Error('Usage: node scripts/export.mjs <config>');
-  for (const variant of variants(hostPlatform(), process.argv[2])) await exportVariant(variant);
+  for (const group of sdkGroups(hostPlatform(), process.argv[2])) console.log(await exportSdk(group));
 }

@@ -3,7 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
-import { hostPlatform, sourceRoot, variants } from '../scripts/config.mjs';
+import { hostPlatform, sdkGroups, sourceRoot, variants } from '../scripts/config.mjs';
 import { depotEnvironment, findGclient } from '../scripts/depot.mjs';
 
 test('only native macOS arm64 and Windows x64 hosts are supported', () => {
@@ -38,6 +38,24 @@ test('Windows preserves MD by default and all existing CRT output directories', 
   assert.equal(all[2].archive, path.join(sourceRoot, 'out', 'BaseRelease', 'lib', 'base.lib'));
   assert.equal(all[0].gn, path.join(sourceRoot, 'buildtools', 'win', 'gn.exe'));
   assert.equal(path.basename(all[0].ninja), 'ninja.exe');
+});
+
+test('Windows publishes both build types once per CRT family', () => {
+  const [md, mdd, mt, mtd] = variants('win', 'all');
+  assert.deepEqual(sdkGroups('win', 'all'), [[md, mdd], [mt, mtd]]);
+  assert.deepEqual(sdkGroups('win'), [[md, mdd]]);
+  assert.deepEqual(sdkGroups('win', 'md'), [[md, mdd]]);
+  assert.deepEqual(sdkGroups('win', 'MDd'), [[md, mdd]]);
+  assert.deepEqual(sdkGroups('win', 'MT'), [[mt, mtd]]);
+  assert.deepEqual(sdkGroups('win', 'mtd'), [[mt, mtd]]);
+  assert.deepEqual(variants('win', 'MDd'), [mdd]);
+  assert.throws(() => sdkGroups('win', 'Release'), /Unknown configuration/);
+});
+
+test('macOS still publishes one SDK per build type', () => {
+  const [release, debug] = variants('mac', 'all');
+  assert.deepEqual(sdkGroups('mac', 'all'), [[release], [debug]]);
+  assert.deepEqual(sdkGroups('mac', 'Debug'), [[debug]]);
 });
 
 test('configuration names cannot cross platforms', () => {

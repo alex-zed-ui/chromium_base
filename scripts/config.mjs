@@ -35,6 +35,16 @@ export function variants(platform, choice) {
   });
 }
 
+// Build individual CRTs, but always publish a complete Windows SDK per family.
+export function sdkGroups(platform, choice) {
+  const selected = variants(platform, choice);
+  if (platform === 'mac') return selected.map(variant => [variant]);
+
+  const families = new Set(selected.map(variant => variant.crt.slice(0, 2)));
+  const all = variants(platform, 'all');
+  return [...families].map(crt => all.filter(variant => variant.crt.startsWith(crt)));
+}
+
 export function rootArgs({ platform }) {
   const entry = projectRoot.replaceAll('\\', '/');
   const pattern = platform === 'mac' ? '*' : 'base_lib';

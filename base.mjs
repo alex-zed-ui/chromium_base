@@ -1,4 +1,4 @@
-import { hostPlatform, variants } from './scripts/config.mjs';
+import { hostPlatform, sdkGroups, variants } from './scripts/config.mjs';
 
 const help = `Chromium base · Windows x64 / macOS arm64
 
@@ -8,18 +8,22 @@ const help = `Chromium base · Windows x64 / macOS arm64
   node base.mjs package [config|all]  编译并导出 SDK
 
   macOS arm64 默认 Release，可选 Release、Debug。
-  Windows x64 默认 MD，可选 MD、MDd、MT、MTd。all 依次处理本平台的所有配置。`;
+  Windows x64 默认 MD。build 可选 MD、MDd、MT、MTd。
+  Windows 的 export 和 package 按 MD 或 MT 分包，每包包含 Release 和 Debug。
+  MDd、MTd 也可用于选择对应的整包。all 依次处理本平台的所有配置。`;
 
-async function runVariant(command, variant) {
-  console.log(`\n[${command}] ${variant.platform}-${variant.arch} ${variant.name}`);
+async function runGroup(command, group) {
+  const { platform, arch } = group[0];
+  console.log(`\n[${command}] ${platform}-${arch} ${group.map(v => v.name).join(', ')}`);
   if (command !== 'export') {
     const { buildVariant } = await import('./scripts/build.mjs');
-    const library = await buildVariant(variant);
-    console.log(`静态库：${library}`);
+    for (const variant of group) {
+      console.log(`[${variant.name}] ${await buildVariant(variant)}`);
+    }
   }
   if (command !== 'build') {
-    const { exportVariant } = await import('./scripts/export.mjs');
-    const sdk = await exportVariant(variant);
+    const { exportSdk } = await import('./scripts/export.mjs');
+    const sdk = await exportSdk(group);
     console.log(`SDK：${sdk}`);
   }
 }
@@ -39,7 +43,8 @@ async function main(args) {
   if (!['build', 'export', 'package'].includes(command) || args.length > 2) {
     throw new Error(help);
   }
-  for (const variant of variants(platform, choice)) await runVariant(command, variant);
+  const groups = command === 'build' ? [variants(platform, choice)] : sdkGroups(platform, choice);
+  for (const group of groups) await runGroup(command, group);
 }
 
 main(process.argv.slice(2)).catch(error => {

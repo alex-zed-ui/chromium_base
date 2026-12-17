@@ -76,10 +76,11 @@ async function checkoutSource() {
   if (head === revision) {
     console.log(`Using existing Chromium checkout at ${revision}.`);
     if (existsSync(path.join(sourceRoot, '.git/info/sparse-checkout'))) {
-      // Extend existing checkouts without dropping the user's own sparse paths.
+      // Exclusions apply only on first checkout. Appending them to an existing
+      // checkout could remove files selected by the user's own sparse rules.
       const rules = readFileSync(path.join(projectRoot, 'sparse-checkout.txt'), 'utf8').split(/\r?\n/);
       const current = new Set(gitValue('sparse-checkout', 'list').split(/\r?\n/));
-      const extra = rules.filter(line => line && !line.startsWith('#') && !current.has(line));
+      const extra = rules.filter(line => line && !/^[#!]/.test(line) && !current.has(line));
       if (extra.length) run(git, ['-C', sourceRoot, 'sparse-checkout', 'add', '--stdin'],
         { input: extra.join('\n') + '\n', stdio: ['pipe', 'inherit', 'inherit'] });
     }

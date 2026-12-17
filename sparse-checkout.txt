@@ -1,83 +1,140 @@
 # Non-cone sparse checkout for chromium/src 159.0.8154.59.
-# GN reads build metadata across the tree when generating //base:base.
-*.gn
-*.gni
-# Prefetch nested Git attributes together with the selected files.
+# Only the main repository is filtered here. DEPS.base supplies external
+# checkouts and prebuilt tools.
+/.gn
 .gitattributes
 /.gitignore
 /.gitmodules
 /DEPS
 /LICENSE
-/AUTHORS
 /vpython.toml
 /vpython.toml.uv.lock
+
+# Keep public headers even when they refer to test or Android helpers.
 /base
+!/base/**/*_unittest*.cc
+!/base/**/*_unittest*.mm
+!/base/**/*_perftest*.cc
+!/base/android/*
+/base/android/*.h
+!/base/test/*
+/base/test/*.h
+!/base/i18n
+
+# Host builds for Windows and macOS use the shared GN and toolchain scripts.
 /build
+!/build/android
+!/build/chromeos
+!/build/fuchsia
+!/build/linux
+!/build/skia_gold_common
 /build_overrides
 /buildtools
-/testing
-/tools
 
-# Version, branding, build inputs and hook inputs.
+# Version generation and macOS app_plist_size_buildflags.h.
 /chrome/VERSION
 /chrome/app/app-Info.plist
-/chrome/app/theme/chromium/BRANDING
-/chrome/build/android-arm.orderfile.txt
-/chrome/build/android-arm64.orderfile.txt
-/android_webview/tools/android-webview-arm.orderfile.txt
-/android_webview/tools/android-webview-arm64.orderfile.txt
-/gpu/config
-/gpu/webgpu
-/skia/ext
-/third_party/skia
-/third_party/dawn
-/third_party/catapult
-/third_party/depot_tools
 
-# Toolchain, standard libraries, code generation and test support.
-/third_party/angle
+# GN imports, public gtest forwarding headers and host code generators.
+/testing/test.gni
+/testing/libfuzzer/fuzzer_test.gni
+/testing/gtest/include
+
+# Imported by build/win/set_appcontainer_acls.py.
+/testing/scripts/common.py
+/testing/test_env.py
+
+# Tool versions, trace allowlist and protobuf helpers.
+/tools/clang/scripts/update.py
+/tools/rust/update_rust.py
+/tools/grit/grit_args.gni
+/tools/grit/grit_rule.gni
+/tools/grit/grit.pydeps
+/tools/metrics/generate_allowlist_from_histograms_file.gni
+/tools/metrics/histograms/generate_allowlist_from_histograms_file.pydeps
+/tools/metrics/histograms/metadata/memory/histograms.xml
+/tools/metrics/histograms/extract_histograms.py
+/tools/metrics/histograms/generate_allowlist_from_histograms_file.py
+/tools/metrics/histograms/setup_modules.py
+/tools/metrics/common/xml_utils.py
+/tools/metrics/python_support/setup_modules_lib.py
+/tools/protoc_wrapper
+/tools/win/DebugVisualizers
+
+# Chromium's build definitions, integration headers and licenses.
+/third_party/abseil-cpp/BUILD.gn
+/third_party/abseil-cpp/absl.gni
+/third_party/abseil-cpp/absl
+!/third_party/abseil-cpp/absl/**/*_test.cc
+!/third_party/abseil-cpp/absl/**/*_benchmark.cc
+/third_party/abseil-cpp/LICENSE
+/third_party/abseil-cpp/README.chromium
+/third_party/boringssl
 /third_party/compiler-rt
-/third_party/cpython3
-/third_party/crubit
+/third_party/googletest
 /third_party/libc++
 /third_party/libc++abi
-/third_party/libunwind
 /third_party/llvm-libc
-/third_party/nasm
-/third_party/siso
-/third_party/expat
-/third_party/fuzztest
-/third_party/google_benchmark
-/third_party/googletest
-/third_party/libFuzzer
-/third_party/jinja2
-/third_party/markupsafe
-/third_party/mako
-/third_party/ply
-/third_party/pyjson5
-/third_party/six
-
-# Third-party source and build inputs.
-/third_party/abseil-cpp
-/third_party/apple_apsl
-/third_party/boringssl
-/third_party/brotli
-/third_party/ced
-/third_party/cpu_features
-/third_party/crashpad
-/third_party/dragonbox
-/third_party/fast_float
-/third_party/fp16
-/third_party/icu
-/third_party/lss
 /third_party/modp_b64
-/third_party/perfetto
-/third_party/protobuf
-/third_party/rapidhash
+/third_party/protobuf/BUILD.gn
+/third_party/protobuf/*.gni
+/third_party/protobuf/LICENSE
+/third_party/protobuf/README.chromium
+/third_party/protobuf/src
+!/third_party/protobuf/src/**/*_unittest*.cc
+!/third_party/protobuf/src/**/unittest*.proto
+!/third_party/protobuf/src/google/protobuf/testdata
+/third_party/protobuf/third_party/utf8_range
 /third_party/re2
-/third_party/rust
-/third_party/simdutf
-/third_party/smhasher
-/third_party/zlib
-/third_party/zstd
-/v8
+/third_party/zlib/BUILD.gn
+/third_party/zlib/*.c
+/third_party/zlib/*.h
+/third_party/zlib/LICENSE
+/third_party/zlib/README.chromium
+/third_party/zlib/contrib/optimizations
+
+# Rust GN definitions, license metadata and the native bridge wrappers.
+/third_party/rust/*/v*/BUILD.gn
+/third_party/rust/*/v*/README.chromium
+/third_party/rust/cxx
+/third_party/rust/serde_json_lenient
+
+# Vendored crates used by base_lib and its host tools. On Chromium upgrades,
+# check ninja -t inputs base_lib for both platforms and both build modes.
+/third_party/rust/chromium_crates_io/vendor/anstyle-v1
+/third_party/rust/chromium_crates_io/vendor/base64-v0_23
+/third_party/rust/chromium_crates_io/vendor/clap-v4
+/third_party/rust/chromium_crates_io/vendor/clap_builder-v4
+/third_party/rust/chromium_crates_io/vendor/clap_lex-v1
+/third_party/rust/chromium_crates_io/vendor/codespan-reporting-v0_13
+/third_party/rust/chromium_crates_io/vendor/cxx-v1
+/third_party/rust/chromium_crates_io/vendor/cxxbridge-cmd-v1
+/third_party/rust/chromium_crates_io/vendor/cxxbridge-macro-v1
+/third_party/rust/chromium_crates_io/vendor/equivalent-v1
+/third_party/rust/chromium_crates_io/vendor/foldhash-v0_2
+/third_party/rust/chromium_crates_io/vendor/hashbrown-v0_17
+/third_party/rust/chromium_crates_io/vendor/hmac-sha256-v1
+/third_party/rust/chromium_crates_io/vendor/indexmap-v2
+/third_party/rust/chromium_crates_io/vendor/itoa-v1
+/third_party/rust/chromium_crates_io/vendor/log-v0_4
+/third_party/rust/chromium_crates_io/vendor/memchr-v2
+/third_party/rust/chromium_crates_io/vendor/proc-macro2-v1
+/third_party/rust/chromium_crates_io/vendor/quote-v1
+/third_party/rust/chromium_crates_io/vendor/ryu-v1
+/third_party/rust/chromium_crates_io/vendor/serde-v1
+/third_party/rust/chromium_crates_io/vendor/serde_core-v1
+/third_party/rust/chromium_crates_io/vendor/serde_derive-v1
+/third_party/rust/chromium_crates_io/vendor/serde_json_lenient-v0_2
+/third_party/rust/chromium_crates_io/vendor/strsim-v0_11
+/third_party/rust/chromium_crates_io/vendor/syn-v2
+/third_party/rust/chromium_crates_io/vendor/syn-v3
+/third_party/rust/chromium_crates_io/vendor/termcolor-v1
+/third_party/rust/chromium_crates_io/vendor/unicode-ident-v1
+/third_party/rust/chromium_crates_io/vendor/unicode-width-v0_2
+/third_party/rust/chromium_crates_io/vendor/winapi-util-v0_1
+/third_party/rust/chromium_crates_io/vendor/windows-sys-v0_52
+/third_party/rust/chromium_crates_io/vendor/windows-targets-v0_52
+/third_party/rust/chromium_crates_io/vendor/windows_x86_64_msvc-v0_52
+
+# Some crates compile example sources. Only exclude their test directories.
+!/third_party/rust/chromium_crates_io/vendor/*/tests

@@ -82,7 +82,7 @@ deps = {
   'src/third_party/re2/src':
     'https://chromium.googlesource.com/external/github.com/google/re2@2da0056814cf180480a19f5cf811e7e1c054bf6d',
 
-  # lastchange.py and the resource compiler hook use this tools checkout.
+  # lastchange.py imports gclient_utils from this checkout.
   'src/third_party/depot_tools':
     'https://chromium.googlesource.com/chromium/tools/depot_tools@c4cdaeebba9b9ed92d041997317ffdbd042158ac',
 
@@ -159,6 +159,7 @@ deps = {
     ],
   },
 
+  # This archive includes bindgen and its matching libclang on both hosts.
   'src/third_party/rust-toolchain': {
     'dep_type': 'gcs',
     'bucket': 'chromium-browser-clang',
@@ -187,74 +188,21 @@ deps = {
       },
     ],
   },
-
-  'src/third_party/llvm-libclang': {
-    'dep_type': 'gcs',
-    'bucket': 'chromium-browser-clang',
-    'objects': [
-      {
-        'object_name': 'Win/rust-libclang-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz',
-        'sha256sum': '83e53bfa846e7f810ca7d96d0872ad5535163f9259c464d867de2cd97e8a7672',
-        'size_bytes': 21908536,
-        'generation': 1793896108514779,
-        'condition': 'host_os == "win"',
-      },
-      {
-        'object_name': 'Mac/rust-libclang-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz',
-        'sha256sum': '5a8f21ec37ad3c6d7f8d0fd190f0be50aa3f6ff757535aa685bb6499a79c451d',
-        'size_bytes': 23331568,
-        'generation': 1793896100021022,
-        'condition': 'host_os == "mac" and host_cpu == "x64"',
-      },
-      {
-        'object_name': 'Mac_arm64/rust-libclang-96a18bf5ffa2b24f9cf3d1c731a9eb121c1acad9-4-llvmorg-24-init-17044-gc3223914.tar.xz',
-        'sha256sum': '47e232e3e635f84d41ddaa5d949ae312b813c8dfaf64264ffc424e7f44763839',
-        'size_bytes': 20996496,
-        'generation': 1793896104170962,
-        'condition': 'host_os == "mac" and host_cpu == "arm64"',
-      },
-    ],
-  },
 }
 
 hooks = [
   {
-    # Update the Windows toolchain if necessary.  Must run before 'clang' below.
-    'name': 'win_toolchain',
-    'pattern': '.',
-    'condition': 'checkout_win',
-    'action': ['python3', 'src/build/vs_toolchain.py', 'update', '--force'],
-  },
-  {
     # Update the Mac toolchain if necessary.
     'name': 'mac_toolchain',
     'pattern': '.',
-    'condition': 'checkout_mac or (checkout_ios and host_os == "mac")',
+    'condition': 'host_os == "mac"',
     'action': ['python3', 'src/build/mac_toolchain.py'],
   },
   {
-    # Update LASTCHANGE.
+    # compute_build_timestamp.py reads LASTCHANGE.committime even for non-official builds.
     'name': 'lastchange',
     'pattern': '.',
     'action': ['python3', 'src/build/util/lastchange.py',
                '-o', 'src/build/util/LASTCHANGE'],
-  },
-  {
-    # Update MINIBRANCH.
-    'name': 'minibranch',
-    'pattern': '.',
-    'action': ['python3', 'src/build/util/lastchange.py',
-               '--minibranch-out', 'src/build/util/MINIBRANCH'],
-  },
-  {
-    'name': 'rc_win',
-    'pattern': '.',
-    'condition': 'checkout_win and host_os == "win"',
-    'action': [ 'python3',
-                'src/third_party/depot_tools/download_from_google_storage.py',
-                '--no_resume',
-                '--bucket', 'chromium-browser-clang/rc',
-                '-s', 'src/build/toolchain/win/rc/win/rc.exe.sha1',
-    ],
   },
 ]

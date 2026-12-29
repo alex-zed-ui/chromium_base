@@ -31,7 +31,7 @@ cmake --build build-@CRT@ --config Debug
 
 ```cmake
 find_package(ChromiumBase CONFIG REQUIRED)
-target_link_libraries(my_app PRIVATE ChromiumBase::base)
+target_link_libraries(my_app PRIVATE Chromium::base)
 ```
 
 源码可以直接 `#include "base/files/file_path.h"`。如果自己的库在公开头中暴露 base 类型，用 `PUBLIC` 传递依赖。对外交换 C++ 标准库对象的模块也需要使用同一套 libc++ 和 CRT。切换 SDK 时使用单独的 CMake 构建目录，以便 CMake 重新识别工具链。

@@ -1,4 +1,4 @@
-if(TARGET ChromiumBase::base)
+if(TARGET Chromium::base)
   return()
 endif()
 
@@ -25,23 +25,23 @@ if((CMAKE_CONFIGURATION_TYPES AND NOT CMAKE_CONFIGURATION_TYPES STREQUAL "@BUILD
   return()
 endif()
 
-add_library(ChromiumBase::base STATIC IMPORTED)
-set_target_properties(ChromiumBase::base PROPERTIES
+add_library(Chromium::base STATIC IMPORTED)
+set_target_properties(Chromium::base PROPERTIES
   IMPORTED_LOCATION "${_base_sdk}/lib/libbase.a"
   SYSTEM FALSE
   IMPORTED_NO_SYSTEM TRUE)
 
 # Preserve GN's include order, including the libc++ configuration headers.
 foreach(_base_dir IN ITEMS @INCLUDE_DIRS@)
-  target_include_directories(ChromiumBase::base INTERFACE "${_base_sdk}/include/${_base_dir}")
+  target_include_directories(Chromium::base INTERFACE "${_base_sdk}/include/${_base_dir}")
 endforeach()
-target_compile_definitions(ChromiumBase::base INTERFACE @BUILD_DEFINES@)
+target_compile_definitions(Chromium::base INTERFACE @BUILD_DEFINES@)
 set(_base_cxx_flags @CXX_FLAGS@)
-target_compile_options(ChromiumBase::base INTERFACE
+target_compile_options(Chromium::base INTERFACE
   "$<$<COMPILE_LANGUAGE:CXX,OBJCXX>:${_base_cxx_flags}>"
   "$<$<COMPILE_LANGUAGE:OBJCXX>:-fobjc-arc>")
-target_link_libraries(ChromiumBase::base INTERFACE @MAC_LIBS@)
-target_link_options(ChromiumBase::base INTERFACE @MAC_LINK_OPTIONS@)
+target_link_libraries(Chromium::base INTERFACE @MAC_LIBS@)
+target_link_options(Chromium::base INTERFACE @MAC_LINK_OPTIONS@)
 
 unset(_base_cxx_flags)
 unset(_base_compiler)

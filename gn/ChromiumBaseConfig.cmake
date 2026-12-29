@@ -1,5 +1,5 @@
 # Usage: find_package(ChromiumBase CONFIG REQUIRED)
-if(TARGET ChromiumBase::base)
+if(TARGET Chromium::base)
   return()
 endif()
 
@@ -13,8 +13,8 @@ if(NOT WIN32 OR NOT CMAKE_CXX_COMPILER_ARCHITECTURE_ID STREQUAL "x64" OR
 endif()
 
 set(ChromiumBase_VERSION "@CHROMIUM_VERSION@")
-add_library(ChromiumBase::base STATIC IMPORTED)
-set_target_properties(ChromiumBase::base PROPERTIES
+add_library(Chromium::base STATIC IMPORTED)
+set_target_properties(Chromium::base PROPERTIES
   IMPORTED_CONFIGURATIONS "Release;Debug"
   IMPORTED_LOCATION_RELEASE "${CMAKE_CURRENT_LIST_DIR}/Release/lib/base.lib"
   IMPORTED_LOCATION_DEBUG "${CMAKE_CURRENT_LIST_DIR}/Debug/lib/base.lib"
@@ -26,7 +26,7 @@ set_target_properties(ChromiumBase::base PROPERTIES
 # Each configuration carries its own generated headers and libc++ overrides.
 function(_chromium_base_headers config condition)
   set(inc "${CMAKE_CURRENT_FUNCTION_LIST_DIR}/${config}/include")
-  target_include_directories(ChromiumBase::base INTERFACE
+  target_include_directories(Chromium::base INTERFACE
     "$<${condition}:${inc}/buildtools/third_party/libc++>"
     "$<${condition}:${inc}/third_party/libc++/src/include>"
     "$<${condition}:${inc}>"
@@ -43,14 +43,14 @@ function(_chromium_base_headers config condition)
       third_party/protobuf/third_party/utf8_range
       third_party/zlib)
     if(IS_DIRECTORY "${inc}/${dir}")
-      target_include_directories(ChromiumBase::base INTERFACE "$<${condition}:${inc}/${dir}>")
+      target_include_directories(Chromium::base INTERFACE "$<${condition}:${inc}/${dir}>")
     endif()
   endforeach()
 endfunction()
 _chromium_base_headers(Debug "$<CONFIG:Debug>")
 _chromium_base_headers(Release "$<NOT:$<CONFIG:Debug>>")
 
-target_compile_definitions(ChromiumBase::base INTERFACE
+target_compile_definitions(Chromium::base INTERFACE
   "$<$<CONFIG:Debug>:@DEBUG_DEFINES@>"
   "$<$<NOT:$<CONFIG:Debug>>:@RELEASE_DEFINES@>"
   _LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_EXTENSIVE
@@ -61,18 +61,18 @@ target_compile_definitions(ChromiumBase::base INTERFACE
   CERT_CHAIN_PARA_HAS_EXTRA_FIELDS _SECURE_ATL _ATL_NO_OPENGL
   __WRL_ENABLE_FUNCTION_STATICS__ _CRT_RAND_S USE_AURA=1
   PROTOBUF_MESSAGE_GLOBALS_TEMPORARY_OPTOUT)
-target_compile_options(ChromiumBase::base INTERFACE
+target_compile_options(Chromium::base INTERFACE
   /utf-8 -fmsc-version=1934
   "$<$<COMPILE_LANGUAGE:CXX>:/std:c++23preview;/GR-;/EHs-c-;-fcomplete-member-pointers>")
 
 # Libraries from //base:base and //build/config:default_libs in this build.
-target_link_libraries(ChromiumBase::base INTERFACE
+target_link_libraries(Chromium::base INTERFACE
   advapi32 bcrypt cfgmgr32 comdlg32 crypt32 dbghelp delayimp dnsapi gdi32
   kernel32 legacy_stdio_definitions msimg32 ntdll odbc32 odbccp32 ole32
   oleaut32 onecore pdh powrprof propsys setupapi shcore shell32 shlwapi
   synchronization tbs user32 userenv usp10 uuid version wbemuuid wininet
   winmm winspool wintrust ws2_32)
-target_link_options(ChromiumBase::base INTERFACE
+target_link_options(Chromium::base INTERFACE
   "/DEFAULTLIB:@CRT_CXX_LIB@$<$<CONFIG:Debug>:d>.lib" /alternatename:hypotf=_hypotf
   /DELAYLOAD:api-ms-win-shcore-scaling-l1-1-1.dll
   /DELAYLOAD:api-ms-win-core-realtime-l1-1-1.dll

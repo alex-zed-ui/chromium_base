@@ -23,7 +23,7 @@ cmake --build build-@BUILD_TYPE@
 
 ```cmake
 find_package(ChromiumBase CONFIG REQUIRED)
-target_link_libraries(my_app PRIVATE ChromiumBase::base)
+target_link_libraries(my_app PRIVATE Chromium::base)
 ```
 
 公开头文件中使用 base 类型的库应通过 `PUBLIC` 传递依赖。跨模块传递标准库对象时，各模块须使用相同的 libc++ 配置。切换 SDK 或构建类型时，请使用新的 CMake 构建目录。

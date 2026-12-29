@@ -30,7 +30,7 @@ cmake --build /tmp/base-example-release
 
 ```cmake
 find_package(ChromiumBase CONFIG REQUIRED)
-target_link_libraries(my_app PRIVATE ChromiumBase::base)
+target_link_libraries(my_app PRIVATE Chromium::base)
 ```
 
 SDK 提供 `lib/libbase.a`，CMake 目标传递 C++23、Chromium libc++ 的 ABI 配置、禁用异常和 RTTI 的选项以及 macOS 系统库和框架。详见 [macOS 使用说明模板](gn/USAGE.mac.md)。在项目根目录运行 `node tests/sdk.mjs "$sdk" Release` 可验证搬迁后的 SDK。
@@ -130,7 +130,7 @@ cmake --build build-md --config Debug
 
 ```cmake
 find_package(ChromiumBase CONFIG REQUIRED)
-target_link_libraries(my_app PRIVATE ChromiumBase::base)
+target_link_libraries(my_app PRIVATE Chromium::base)
 ```
 
 将 `ChromiumBase_DIR` 指向 SDK 根目录。CMake 自动匹配头文件、静态库和 CRT。`Debug` 使用 `Debug/`，`Release`、`RelWithDebInfo` 和 `MinSizeRel` 使用 `Release/`。使用随包编译器和 libc++，避免手动覆盖 CRT 编译选项。详见 [Windows 使用说明模板](gn/USAGE.md)。

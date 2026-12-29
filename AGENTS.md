@@ -4,7 +4,7 @@
 
 ```cmake
 find_package(ChromiumBase CONFIG REQUIRED)
-target_link_libraries(my_app PRIVATE ChromiumBase::base)
+target_link_libraries(my_app PRIVATE Chromium::base)
 ```
 
 ## 项目结构

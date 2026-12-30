@@ -1,0 +1,2 @@
+# git apply matches the LF context in Chromium's GN files.
+gn/*.patch text eol=lf

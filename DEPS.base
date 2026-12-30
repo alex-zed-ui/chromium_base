@@ -52,8 +52,6 @@ vars = {
 }
 
 deps = {
-  'src/third_party/angle':
-    'https://chromium.googlesource.com/angle/angle@2ec7b6db14f29fe82a4e69f8037811717b9cd92f',
   'src/third_party/boringssl/src':
     'https://boringssl.googlesource.com/boringssl@7968531b8f882e3ab4c38fac8d8674231f40442e',
   # Apple's toolchain supplies the atomic operations used by libc++.

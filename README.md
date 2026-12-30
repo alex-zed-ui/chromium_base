@@ -4,6 +4,15 @@
 
 在项目根目录执行 `node base.mjs sync`。脚本优先使用 PATH 中的 depot_tools，其次查找项目内的 `.tools/depot_tools`，两处均不存在时会从官方仓库下载到后者。依赖不变时可跳过同步。`build` 编译，`export` 导出已编译的库，`package` 依次执行两步，`all` 仅处理本机平台的配置。
 
+### Chromium 源码补丁
+
+`node base.mjs sync` 在依赖和 hooks 同步成功后用 `git apply` 应用以下补丁。`build` 和 `package` 在生成构建文件前也会检查补丁，已应用的会跳过，遇到冲突时会报错并保留本地修改。
+
+- Windows 和 macOS 共用 [skip-angle.patch](gn/skip-angle.patch)，移除 `src/.gn` 对 ANGLE 脚本白名单的引用。Base 不使用 ANGLE，[DEPS.base](DEPS.base) 已省去该仓库。旧工作区中已有的 ANGLE 目录不会被脚本主动删除。
+- Windows 额外应用 [windows-crt.patch](gn/windows-crt.patch)，让静态库可以独立选择 CRT。
+
+在项目根目录运行 `git -C src diff HEAD -- .gn build/config/win/BUILD.gn` 可查看补丁产生的修改。升级 Chromium 时，请随固定提交一起核对补丁。
+
 ## macOS arm64
 
 构建机使用 Apple Silicon、原生 arm64 Node.js 22 或更新版本、Git 和完整 Xcode。首次启动 Xcode 时完成许可和组件安装。可用 `DEVELOPER_DIR` 指定 Xcode，默认优先使用 `/Applications/Xcode.app`。本版本在 Xcode 27.2 上验证。暂不提供 Intel 和 Universal 2 构建。
@@ -76,12 +85,6 @@ cmd.exe /d /c gclient
 ```
 
 在项目根目录执行 `node base.mjs sync`。Git 先获取固定提交和目录树，再按稀疏规则取文件内容。`.gclient` 引用 `DEPS.base`，由 gclient 下载选定的第三方源码和工具链，并运行 hooks。脚本使用本机 Visual Studio。同步失败后可以重跑同一条命令。[稀疏规则](sparse-checkout.txt) · [依赖清单](DEPS.base)
-
-### 管理对 Chromium 源码的修改
-
-项目 Git 管理 `gn/windows-crt.patch`，`src/` 由同步脚本生成。依赖和 hooks 成功后，脚本用 `git apply` 将补丁应用到 `src/build/config/win/BUILD.gn`。已应用时会跳过；遇到与本地修改冲突的补丁时会报错，保留现场。直接在旧工作区运行 `build` 或 `package` 也会执行同一检查。[CRT 补丁](gn/windows-crt.patch)
-
-在项目根目录运行 `git -C src diff HEAD -- build/config/win/BUILD.gn` 可以查看当前源码相对上游的修改。升级 Chromium 时，请随固定提交一起核对和更新补丁。
 
 ### 产物与分发
 

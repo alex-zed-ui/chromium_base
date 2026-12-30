@@ -4,7 +4,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { projectRoot, sourceRoot } from './config.mjs';
 import { depotEnvironment, findGclient, localDepot } from './depot.mjs';
-import { ensureCrtPatch } from './patch.mjs';
+import { ensureSourcePatches } from './patch.mjs';
 
 const git = process.platform === 'win32' ? 'git.exe' : 'git';
 
@@ -136,5 +136,5 @@ export async function syncSource() {
   const gclient = findGclient() ?? await installDepotTools();
   await checkoutSource();
   await syncDependencies(gclient);
-  if (process.platform === 'win32') ensureCrtPatch();
+  ensureSourcePatches();
 }

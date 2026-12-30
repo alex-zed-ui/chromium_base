@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { projectRoot, rootArgs, sourceRoot } from './config.mjs';
 import { depotEnvironment } from './depot.mjs';
-import { ensureCrtPatch } from './patch.mjs';
+import { ensureSourcePatches } from './patch.mjs';
 
 const gnDir = path.join(projectRoot, 'gn');
 
@@ -41,8 +41,8 @@ function variantArgs({ platform, arch, debug, crt }) {
 export async function buildVariant(variant) {
   const { build: directory, gn, ninja, archive, platform } = variant;
   const common = await readFile(path.join(gnDir, 'args.gn'), 'utf8');
-  if (platform === 'win') ensureCrtPatch();
-  else await run('xcodebuild', ['-version']);
+  ensureSourcePatches(platform);
+  if (platform === 'mac') await run('xcodebuild', ['-version']);
   await run(gn, ['gen', directory, ...rootArgs(variant), `--args=${common}\n${variantArgs(variant)}\n`]);
   const memoryJobs = Math.floor(os.totalmem() / (2 * 1024 ** 3));
   const jobs = Math.max(1, Math.min(20, os.availableParallelism(), memoryJobs));

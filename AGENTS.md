@@ -20,6 +20,7 @@ chromium_base/
 ├── BUILD.gn                         # 两阶段归档与 macOS 链接对照目标
 ├── gn/
 │   ├── args.gn                      # 各平台共用的 GN 参数
+│   ├── skip-angle.patch             # 移除 Chromium .gn 对 ANGLE 脚本白名单的引用
 │   ├── windows-crt.patch            # 允许 Windows 静态库独立选择 CRT
 │   ├── clang-win-x64.cmake          # Windows 工具链模板
 │   ├── clang-mac-arm64.cmake        # macOS 工具链模板
@@ -31,7 +32,7 @@ chromium_base/
 │   ├── config.mjs                   # 平台、配置、输出目录、GN 入口参数
 │   ├── depot.mjs                    # 查找 depot_tools，设置子进程环境
 │   ├── sync.mjs                     # 稀疏检出、依赖同步、工具初始化
-│   ├── patch.mjs                    # 幂等应用 Windows CRT 补丁
+│   ├── patch.mjs                    # 幂等应用通用补丁和 Windows CRT 补丁
 │   ├── build.mjs                    # 生成 GN 参数，调用 GN 和 Ninja
 │   ├── archive-mac.mjs              # 合并 Darwin 对象，校验架构与数量
 │   ├── headers.mjs                  # 收集公共头、生成头及传递依赖
@@ -54,7 +55,7 @@ chromium_base/
 
 - 项目自维护的自动化脚本和测试统一使用 **Node.js 22+ 的 `.mjs` 和内置模块**。不新增 Python 或 Shell 脚本。保留 GN 和 CMake 原生构建文件。Chromium 和 depot_tools 自带的上游脚本照常运行。
 - 在仓库根目录工作。先看 `git status`，保留用户修改。不要提交 `src/`、`dist/`、`.tools/` 或依赖缓存，也不要靠手工修改生成目录修复构建。必要的上游改动以补丁保存在 `gn/`，只在对应平台幂等应用。
-- 主仓库文件缺失时检查 `sparse-checkout.txt`。外部 Git 仓库、CIPD、GCS 工具包及 hooks 缺失时检查 `DEPS.base`。保持精简检出，保留现有提交校验。升级时一起核对 `.gclient`、该提交的 `src/DEPS`、工具哈希、GN 参数、CRT 补丁、模板和文档中的版本。
+- 主仓库文件缺失时检查 `sparse-checkout.txt`。外部 Git 仓库、CIPD、GCS 工具包及 hooks 缺失时检查 `DEPS.base`。保持精简检出，保留现有提交校验。升级时一起核对 `.gclient`、该提交的 `src/DEPS`、工具哈希、GN 参数、`gn/*.patch`、模板和文档中的版本。
 - 工具和 SDK 路径应当可搬迁。在 CMake 中使用 `CMAKE_CURRENT_LIST_DIR` 和本机 SDK 探测，禁止写入开发机绝对路径。发布时保留暂存目录和失败回滚机制，逐配置配套分发库、头文件、工具链和许可证。
 
 ### AI 协作署名

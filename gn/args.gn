@@ -1,6 +1,8 @@
 # build.mjs selects target OS, CPU, build mode and Windows CRT.
 is_component_build = false
 is_official_build = false
+# Keep DCHECKs in Debug only, even for non-official builds.
+dcheck_always_on = false
 use_remoteexec = false
 use_siso = false
 
